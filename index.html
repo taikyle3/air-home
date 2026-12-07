@@ -1,0 +1,56 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>智慧風控系統（雲端）</title><style>
+body{margin:0;background:#0f1722;color:#e6edf3;font-family:system-ui,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;background:#162030;padding:12px 16px}
+h1{font-size:20px;margin:0}.pill{border-radius:99px;padding:4px 12px;font-size:14px;background:#4b586a;color:#fff}
+#bn{margin:12px 16px;padding:10px;border-radius:10px;text-align:center;background:#162030;color:#8b98a9}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;padding:0 16px 16px}
+.c{background:#1a2433;border:3px solid #4b586a;border-radius:16px;padding:14px}
+.t{display:flex;justify-content:space-between;align-items:center}.l{color:#8b98a9;font-size:13px;margin-top:10px}
+.v{font-size:42px;font-weight:600}.h{font-size:26px}.bar{height:10px;background:#2a3548;border-radius:5px;margin:8px 0;overflow:hidden}
+.bar i{display:block;height:100%;background:#3498db;width:0}.s{font-size:13px;color:#8b98a9;min-height:18px}
+.b{display:flex;gap:8px;margin-top:10px}button{flex:1;height:60px;border-radius:14px;border:3px solid #4b586a;background:#4b586a;color:#fff;font-size:16px}
+#lg{max-width:320px;margin:60px auto;display:flex;flex-direction:column;gap:10px}#lg input{height:44px;border-radius:10px;border:0;padding:0 12px;font-size:16px}#lg button{flex:none}#e{color:#e74c3c;min-height:18px}#out{background:none;border:0;color:#8b98a9;font-size:14px;height:auto;flex:none}#app{display:none}</style></head><body>
+<div id="lg"><h1>智慧風控系統</h1><input id="em" type="email" placeholder="Email"><input id="pw" type="password" placeholder="密碼"><button id="go" style="background:#3498db;border-color:#3498db">登入</button><div id="e"></div></div>
+<div id="app"><header><h1>智慧風控系統</h1><span><button id="out">登出</button> <span id="mp" class="pill">連線中</span></span></header><div id="bn">等待主板…</div><main id="m"></main></div>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {getDatabase,ref,onValue,set} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+// ====== 換成你的 Firebase 設定（專案設定 → 一般 → 你的應用程式 → SDK 設定）======
+const firebaseConfig = {
+  apiKey: "AIzaSyDA4Fl_VtBG70os9JjZ4NSUCkkVcvTJJSA",
+  authDomain: "air-home-383eb.firebaseapp.com",
+  databaseURL: "https://air-home-383eb-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "air-home-383eb"
+};
+// =====================================================================
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getDatabase(app);
+
+const G='#2ecc71',R='#e74c3c',A='#f1c40f',M='#8b98a9',B='#3498db',Y='#4b586a';let D=null,off=0,P=[0,0,0],N=['','',''],NT=[0,0,0];
+window.cmd=cmd;const m=document.getElementById('m');for(let i=0;i<3;i++)m.innerHTML+=`<div class="c" id="c${i}"><div class="t"><b>房間 ${i+1}</b><span class="pill" id="p${i}">等待中</span></div><div class="l">溫度</div><div class="v" id="t${i}">--</div><div class="l">濕度</div><div class="h" id="h${i}">--</div><div class="bar"><i id="r${i}"></i></div><div class="s" id="a${i}">尚無資料</div><div class="s" id="s${i}"></div><div class="b"><button id="b${i}0" onclick="cmd(${i},0)">冷氣</button><button id="b${i}1" onclick="cmd(${i},1)">窗戶</button></div></div>`;
+const $=x=>document.getElementById(x);
+function note(i,t,c){N[i]=[t,c];NT[i]=Date.now()+5000}
+async function cmd(i,d){if(!D||P[i])return;const n=D.n[i];if(!(D.ts&&Date.now()+off-D.ts<=20000)){note(i,'主板失聯，無法送出',R);return}if(n.st!=1){note(i,'房間離線，無法送出',R);return}
+const on=d?!n.win:!n.ac,id=Date.now();P[i]={id:id,q:null,d:d,on:on,t:Date.now()};draw();try{await set(ref(db,'srcs/cmd'),{r:i+1,d:d,on:on?1:0,id:id})}catch(e){P[i]=0;note(i,'送出失敗：'+e.code,R)}draw()}
+function btn(i,d,on,txt,att,col){const b=$('b'+i+d),c=on&&!txt?col:Y;b.style.background=c;b.style.borderColor=att?A:c;b.innerHTML=(d?'窗戶':'冷氣')+'<br>'+(txt||(d?(on?'開':'關'):(on?'開':'關')))}
+function draw(){const sv=Date.now()+off,live=D&&D.ts&&sv-D.ts<=20000,lag=D&&D.ts?Math.max(0,Math.round((sv-D.ts)/1000)):0;const mp=$('mp'),bn=$('bn');
+if(!D){mp.textContent='等待主板';mp.style.background=Y}else if(live){mp.textContent='主板上線';mp.style.background=G}else{mp.textContent='主板失聯';mp.style.background=R}
+let offl=[];for(let i=0;i<3;i++){const n=D?D.n[i]:{st:0},on=live&&n.st==1;
+$('p'+i).textContent=['等待中','上線','離線'][n.st];$('p'+i).style.background=[Y,G,R][n.st];$('c'+i).style.borderColor=[Y,G,R][n.st];if(n.st==2)offl.push('房間 '+(i+1));
+if(n.st==1&&n.ok){$('t'+i).textContent=n.t.toFixed(1)+' °C';$('h'+i).textContent=n.h.toFixed(1)+' %';$('r'+i).style.width=n.h+'%';$('a'+i).textContent=(n.age+lag)+' 秒前更新'}
+else{$('t'+i).textContent=n.st==1?'錯誤':'--';$('h'+i).textContent=n.st==1?'感測器異常':'--';$('r'+i).style.width=0;$('a'+i).textContent=n.st==2?'已離線 '+(n.age+lag)+' 秒':(n.st==1?(n.age+lag)+' 秒前更新':'尚無資料')}
+const p=P[i];if(p&&p.q===null&&D&&D.cc&&D.cc.id==p.id){if(D.cc.q)p.q=D.cc.q;else{P[i]=0;note(i,'房間離線，無法送出',R)}}if(p&&P[i]&&p.q!==null&&n.cs==p.q){P[i]=0;note(i,n.cr==1?(p.d?'窗戶已'+(p.on?'開啟':'關閉'):'冷氣已'+(p.on?'開啟':'關閉')):n.cr==2?'冷氣被拒絕：距離上次切換太近':n.cr==3?'窗戶被拒絕：冷氣開著不能開窗':'未知結果',n.cr==1?G:R)}
+else if(p&&P[i]&&Date.now()-p.t>20000){P[i]=0;note(i,'房間沒有回應',R)}
+const rec=!on||!n.ok?0:(n.rec&&!n.ac?1:(!n.rec&&n.ac?3:0)),s=$('s'+i);
+if(Date.now()<NT[i]){s.textContent=N[i][0];s.style.color=N[i][1]}else if(n.st!=1)s.textContent='';else if(!n.ok){s.textContent='感測器異常';s.style.color=R}
+else if(rec==1){s.textContent='建議：開冷氣';s.style.color=A}else if(rec==3){s.textContent='建議：關冷氣';s.style.color=A}else{s.textContent=n.ac?'冷氣運轉中':'環境舒適';s.style.color=M}
+btn(i,0,n.ac,P[i]&&P[i].d==0?'…':(on?'':'--'),rec==1||rec==3,B);btn(i,1,n.win,P[i]&&P[i].d==1?'…':(on?'':'--'),0,G)}
+if(!D){bn.textContent='等待主板…';bn.style.background='#162030';bn.style.color=M}else if(!live){bn.textContent='⚠ 主板失聯：雲端 '+lag+' 秒沒有收到資料，各房間獨立運作中';bn.style.background='#4a1b1b';bn.style.color=R}
+else if(offl.length){bn.textContent='⚠ 警告：'+offl.join('、')+' 離線';bn.style.background='#4a1b1b';bn.style.color=R}else{bn.textContent='✓ 系統正常';bn.style.background='#143d2b';bn.style.color=G}}
+let st=null;
+onAuthStateChanged(auth,u=>{$('lg').style.display=u?'none':'flex';$('app').style.display=u?'block':'none';if(st){st();st=null}
+if(u){st=onValue(ref(db,'srcs/status'),s=>{D=s.val();draw()},e=>{$('bn').textContent='沒有權限讀取資料（帳號還沒加入允許名單？）'})}});
+onValue(ref(db,'.info/serverTimeOffset'),s=>off=s.val()||0);
+$('go').onclick=async()=>{$('e').textContent='';try{await signInWithEmailAndPassword(auth,$('em').value,$('pw').value)}catch(e){$('e').textContent='登入失敗：'+e.code}};
+$('out').onclick=()=>signOut(auth);draw();setInterval(draw,1000);
+</script></body></html>
